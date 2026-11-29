@@ -49,8 +49,17 @@ function describeRollover(r: RolloverResult): Toast {
 
 
 export default function FoodyMonHomeScreen() {
-  const { state, loading, syncError, retrySync, advanceToNextDay, pendingRollover, dismissRollover } =
-    useFoodyMon();
+  const {
+    state,
+    loading,
+    syncError,
+    retrySync,
+    advanceToNextDay,
+    pendingRollover,
+    dismissRollover,
+    pendingMealDraft,
+    clearMealDraft,
+  } = useFoodyMon();
   const day = state.journeyStart ? journeyDay(state.journeyStart, toDateKey(new Date())) : null;
   const journeyOver = day !== null && day > JOURNEY_DAYS;
 
@@ -73,6 +82,10 @@ export default function FoodyMonHomeScreen() {
   // "나중에" hides the offer until the app restarts.
   const [backfillDismissed, setBackfillDismissed] = useState<string | null>(null);
   const backfillOffer = state.backfill && backfillDismissed !== state.backfill.date ? state.backfill : null;
+
+  useEffect(() => {
+    if (pendingMealDraft) setShowMealModal(true);
+  }, [pendingMealDraft]);
 
   const handleNextDaySimulation = () => {
     Alert.alert(
@@ -198,7 +211,11 @@ export default function FoodyMonHomeScreen() {
       {/* Feature Modals */}
       <MealModal
         visible={showMealModal}
-        onClose={() => setShowMealModal(false)}
+        initialDraft={pendingMealDraft}
+        onClose={() => {
+          setShowMealModal(false);
+          clearMealDraft();
+        }}
       />
       <SleepModal
         visible={showSleepModal}

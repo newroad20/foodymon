@@ -54,6 +54,8 @@ interface AuthContextType {
   signInWithProvider: (provider: SocialProvider) => Promise<{ error: string | null }>;
   /** Saves the two required consents for accounts made through a social login. */
   recordConsent: () => Promise<{ error: string | null }>;
+  /** Saves the one-time consent for sending voice audio to the AI meal parser. */
+  recordVoiceConsent: () => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   /** True after a password-reset link signed the user in; the app asks for a new password. */
   recovering: boolean;
@@ -161,6 +163,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error?.message ?? null };
   };
 
+  const recordVoiceConsent = async () => {
+    const { error } = await supabase.auth.updateUser({
+      data: { consent_voice_ai_at: new Date().toISOString() },
+    });
+    return { error: error?.message ?? null };
+  };
+
   const signOut = async () => {
     await supabase.auth.signOut();
   };
@@ -224,6 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signIn,
         signInWithProvider,
         recordConsent,
+        recordVoiceConsent,
         signOut,
         requestPasswordReset,
         updatePassword,

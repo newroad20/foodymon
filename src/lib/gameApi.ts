@@ -4,6 +4,12 @@ import { RolloverResult } from '@/lib/dayRollover';
 import { DailyRecordRow } from '@/lib/collection';
 import type { DayPoints, DayRecords, MealRecord, MindRecord, SleepRecord } from '@/lib/growth';
 import {
+  arrayBufferToBase64,
+  inferAudioMimeType,
+  normalizeParsedMeal,
+  type VoiceMealDraft,
+} from '@/lib/voiceMeal';
+import {
   buildUserState,
   CheckinLogRow,
   CloseDaysResponse,
@@ -50,7 +56,7 @@ export async function fetchGameState(
   const profileRes = await supabase
     .from('profiles')
     .select(
-      'nickname, onboarded, birth_year, journey_start, target_sleep, target_meals, usual_meal_size, jelly_balance, streak, shields, equipped_costume, equipped_backgrounds, history_scores, last_checkin_date, missed_date, missed_prev_streak, evolution_stage'
+      'nickname, onboarded, birth_year, guardian_consent_at, journey_start, target_sleep, target_meals, usual_meal_size, jelly_balance, streak, shields, equipped_costume, equipped_backgrounds, history_scores, last_checkin_date, missed_date, missed_prev_streak, evolution_stage'
     )
     .eq('id', userId)
     .single();
@@ -635,4 +641,16 @@ export async function savePetChatMessages(
 export async function deleteAllPetChatMessages(userId: string): Promise<void> {
   const res = await supabase.from('pet_chat_messages').delete().eq('user_id', userId);
   if (res.error) throw res.error;
+}
+
+/** Sends a short recorded voice clip to parse-meal-voice; audio is never stored. */
+export async function parseMealVoice(audioUri: string, defaultSlot: number): Promise<VoiceMealDraft> {
+  const buf = await (await fetch(audioUri)).arrayBuffer();
+  const audioBase64 = arrayBufferToBase64(buf);
+  const mimeType = inferAudioMimeType(audioUri);
+  const { data, error } = await supabase.functions.invoke('parse-meal-voice', {
+    body: { audioBase64, mimeType, defaultSlot },
+  });
+  if (error) throw error;
+  return normalizeParsedMeal(data, defaultSlot);
 }

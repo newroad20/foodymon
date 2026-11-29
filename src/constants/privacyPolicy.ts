@@ -2,7 +2,7 @@
 // 바뀐 처리 항목이 있으면 함께 고치고 EFFECTIVE_DATE 갱신.
 export const OPERATOR = '좋사놀자';
 export const CONTACT_EMAIL = 'whgtkshfwk@gmail.com';
-export const EFFECTIVE_DATE = '2026년 11월 8일';
+export const EFFECTIVE_DATE = '2026년 11월 29일';
 
 export const privacySections: { title: string; body: string[] }[] = [
   {
@@ -23,6 +23,7 @@ export const privacySections: { title: string; body: string[] }[] = [
       '· 간편 로그인(카카오·Google·Apple)을 쓰면: 해당 서비스가 보내 주는 이메일, 이름(닉네임), 서비스별 회원 식별자 (비밀번호는 받지 않음)',
       '· 만 14세 미만: 보호자 이름, 보호자 연락처(전화번호 또는 이메일), 보호자 동의 일시',
       '· 기록(이용 중 직접 입력): 잠든·일어난 시각, 식사 시간대·상태·메뉴·느낌·메모·사진, 감정·상황·이야기, 작은 목표, 날짜별 하루 일기, "내가 느낀 변화"',
+      '· 음성(선택 동의 시): "목소리로 식사 기록"을 쓸 때만 마이크 음성을 텍스트(메뉴·상태·느낌)로 바꾸기 위해 일시 처리하며, 변환 직후 바로 폐기하고 저장하지 않습니다.',
       '· 생활 기준선: 요즘 수면 시간, 하루 끼니 수, 평소 식사량',
       '· 이용 기록: 성장점, 젤리, 연속 기록, 꾸미기 아이템, 앱 실행·종료 시각, 열어 본 화면, 기록 창을 연 횟수, 기기 종류(iOS·Android·웹)',
       '· 체중·칼로리·키 등 신체 수치는 수집하지 않습니다.',
@@ -56,7 +57,8 @@ export const privacySections: { title: string; body: string[] }[] = [
   {
     title: '7. 처리 위탁과 국외 이전',
     body: [
-      '· Supabase Inc.(미국): 회원 인증, 데이터베이스, 사진 저장. 데이터는 대한민국 서울(AWS ap-northeast-2)에 저장되며, 수탁사의 운영·관리 과정에서 국외에서 접근될 수 있습니다. 보유 기간: 탈퇴 또는 위탁 계약 종료 시까지.',
+      '· Supabase Inc.(미국): 회원 인증, 데이터베이스, 사진 저장, Edge Function 실행. 데이터는 대한민국 서울(AWS ap-northeast-2)에 저장되며, 수탁사의 운영·관리 과정에서 국외에서 접근될 수 있습니다. 보유 기간: 탈퇴 또는 위탁 계약 종료 시까지.',
+      '· Google LLC(Google Gemini API, 미국 등): 사용자가 별도 동의 후 "목소리로 식사 기록"을 이용할 때만 음성에서 음식·상태·느낌 텍스트를 추출하기 위해 일시 전송하며, 처리 직후 저장 없이 즉시 삭제됩니다.',
       '· 650 Industries, Inc.(Expo, 미국): 웹 앱 배포. 개인정보를 저장하지 않으며 접속 기록(IP 등)이 일시적으로 처리될 수 있습니다.',
       '· 국외 이전을 원하지 않으면 회원 가입을 하지 않거나 탈퇴할 수 있으며, 이 경우 서비스를 이용할 수 없습니다.',
     ],

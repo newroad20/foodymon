@@ -12,6 +12,7 @@ import {
 import { HintInput } from '@/components/HintInput';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
+import { router } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFoodyMon } from '@/context/FoodyMonContext';
 import { mealStatuses, quizzesData } from '@/constants/foodymonData';
@@ -19,16 +20,18 @@ import { MEAL_SLOTS, type MealStatus } from '@/lib/growth';
 import { mealSlotForHour } from '@/lib/mealType';
 import { mealFollowUp } from '@/lib/followUp';
 import { toast } from '@/components/Toast';
+import type { MealDraft } from '@/types/foodymon';
 
 interface MealModalProps {
   visible: boolean;
   onClose: () => void;
+  initialDraft?: MealDraft | null;
 }
 
 const EATEN: MealStatus[] = ['ate', 'much', 'little', 'hard'];
 
 /** Meal check-in: one of six slots, how it went, and optional menu, feeling, photo and memo. */
-export function MealModal({ visible, onClose }: MealModalProps) {
+export function MealModal({ visible, onClose, initialDraft }: MealModalProps) {
   const { state, saveMeal } = useFoodyMon();
   const [slot, setSlot] = useState(() => mealSlotForHour(new Date().getHours()));
   const [status, setStatus] = useState<MealStatus | null>(null);
@@ -54,10 +57,19 @@ export function MealModal({ visible, onClose }: MealModalProps) {
 
   useEffect(() => {
     if (!visible) return;
-    loadSlot(mealSlotForHour(new Date().getHours()));
+    if (initialDraft) {
+      setSlot(initialDraft.slot);
+      setStatus(initialDraft.status);
+      setMenu(initialDraft.menu);
+      setFeeling(initialDraft.feeling);
+      setMemo(initialDraft.memo);
+      setPhotoUri(null);
+    } else {
+      loadSlot(mealSlotForHour(new Date().getHours()));
+    }
     setQuiz(quizzesData[Math.floor(Math.random() * quizzesData.length)]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }, [visible, initialDraft]);
 
   const pickPhoto = async (fromCamera: boolean) => {
     try {
@@ -135,6 +147,17 @@ export function MealModal({ visible, onClose }: MealModalProps) {
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+            <TouchableOpacity
+              style={styles.voiceBtn}
+              onPress={() => {
+                onClose();
+                router.push({ pathname: '/voice-meal', params: { slot: String(slot) } });
+              }}
+              accessibilityRole="button">
+              <Ionicons name="mic" size={18} color="#1B7F66" />
+              <Text style={styles.voiceBtnText}>말로 편하게 기록하기</Text>
+            </TouchableOpacity>
+
             <Text style={styles.label}>언제 먹었어?</Text>
             <View style={styles.chipRow} accessibilityRole="radiogroup">
               {MEAL_SLOTS.map((name, i) => {
@@ -290,6 +313,24 @@ const styles = StyleSheet.create({
   },
   closeBtn: {
     padding: 6,
+  },
+  voiceBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 4,
+    paddingVertical: 12,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    borderWidth: 1.5,
+    borderColor: '#B5E6D4',
+    backgroundColor: '#E3F6EF',
+  },
+  voiceBtnText: {
+    fontSize: 15,
+    color: '#1B7F66',
+    fontWeight: '900',
   },
   label: {
     fontSize: 13,

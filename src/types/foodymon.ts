@@ -1,4 +1,12 @@
-import type { DayPoints, DayRecords } from '../lib/growth';
+import type { DayPoints, DayRecords, MealStatus } from '../lib/growth';
+
+export interface MealDraft {
+  slot: number;
+  status: MealStatus | null;
+  menu: string;
+  feeling: string;
+  memo: string;
+}
 
 export interface CostumeItem {
   id: string;
@@ -43,6 +51,8 @@ export interface UserState {
   usualMealSize: number;
   /** Used only to pick the age band for recommended sleep; null until asked. */
   birthYear: number | null;
+  /** True when a guardian consent record is stored on the profile. */
+  guardianConsented?: boolean;
   /** Day 1 of the current 100 days ('YYYY-MM-DD'); null until hatched. */
   journeyStart: string | null;
 

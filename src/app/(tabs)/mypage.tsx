@@ -22,9 +22,19 @@ import { parseBirthYear } from '@/lib/age';
 import {
   disableReminders,
   enableReminders,
+  getReminderPrefs,
   remindersEnabled,
   remindersSupported,
+  saveReminderPrefs,
 } from '@/lib/reminders';
+import {
+  DEFAULT_REMINDER_PREFS,
+  formatReminderTime,
+  MEAL_REMINDER_META,
+  shiftMealTime,
+  type MealReminderKey,
+  type ReminderPrefs,
+} from '@/lib/reminderQuestions';
 import { levelsData, mealTargetOptions, sleepTargetOptions } from '@/constants/foodymonData';
 import { toast } from '@/components/Toast';
 
@@ -33,21 +43,34 @@ export default function MyPageScreen() {
   const { user, signOut, deleteAccount } = useAuth();
   const { musicOn, setMusicOn } = useMusic();
   const [remindersOn, setRemindersOn] = useState(false);
+  const [reminderPrefs, setReminderPrefs] = useState<ReminderPrefs>(DEFAULT_REMINDER_PREFS);
 
   useEffect(() => {
     remindersEnabled().then(setRemindersOn).catch(() => {});
+    getReminderPrefs().then(setReminderPrefs).catch(() => {});
   }, []);
+
+  const loggedSlots = state.records.meals.map((m) => m.slot);
 
   const toggleReminders = async (on: boolean) => {
     setRemindersOn(on);
     try {
       if (!on) return await disableReminders();
-      if (await enableReminders()) return;
+      if (await enableReminders(loggedSlots)) return;
       setRemindersOn(false);
       Alert.alert('알림이 꺼져 있어요', '휴대폰 설정 → 푸디몬(또는 Expo Go) → 알림을 허용해 주세요.');
     } catch {
       setRemindersOn(!on);
     }
+  };
+
+  const updateMealReminder = (key: MealReminderKey, patch: Partial<{ enabled: boolean; hour: number; minute: number }>) => {
+    const next: ReminderPrefs = {
+      ...reminderPrefs,
+      [key]: { ...reminderPrefs[key], ...patch },
+    };
+    setReminderPrefs(next);
+    saveReminderPrefs(next, loggedSlots).catch(() => {});
   };
 
   const [nickname, setNickname] = useState(state.masterName);
@@ -263,22 +286,68 @@ export default function MyPageScreen() {
         </View>
 
         {remindersSupported && (
-          <View style={[styles.card, styles.linkCard]}>
-            <Ionicons
-              name={remindersOn ? 'notifications' : 'notifications-off'}
-              size={26}
-              color="#1B7F66"
-            />
-            <View style={styles.linkText}>
-              <Text style={styles.sectionTitleInline}>알림</Text>
-              <Text style={styles.linkSub}>아침 9시 · 저녁 8시에 푸디몬이 질문을 건네요</Text>
+          <View style={styles.card}>
+            <View style={styles.linkCard}>
+              <Ionicons
+                name={remindersOn ? 'notifications' : 'notifications-off'}
+                size={26}
+                color="#1B7F66"
+              />
+              <View style={styles.linkText}>
+                <Text style={styles.sectionTitleInline}>식사 뒤 알림</Text>
+                <Text style={styles.linkSub}>식사 뒤에 푸디몬이 말을 걸어요. 누르면 바로 목소리로 남길 수 있어요</Text>
+              </View>
+              <Switch
+                value={remindersOn}
+                onValueChange={toggleReminders}
+                trackColor={{ true: '#1B7F66' }}
+                accessibilityLabel="식사 뒤 알림"
+              />
             </View>
-            <Switch
-              value={remindersOn}
-              onValueChange={toggleReminders}
-              trackColor={{ true: '#1B7F66' }}
-              accessibilityLabel="알림"
-            />
+            {remindersOn && (
+              <View style={styles.reminderList}>
+                {MEAL_REMINDER_META.map((meta) => {
+                  const pref = reminderPrefs[meta.key];
+                  return (
+                    <View key={meta.key} style={styles.reminderRow}>
+                      <TouchableOpacity
+                        style={styles.reminderToggle}
+                        onPress={() => updateMealReminder(meta.key, { enabled: !pref.enabled })}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: pref.enabled }}>
+                        <Ionicons
+                          name={pref.enabled ? 'checkbox' : 'square-outline'}
+                          size={20}
+                          color={pref.enabled ? '#1B7F66' : '#64748B'}
+                        />
+                        <Text style={[styles.reminderLabel, !pref.enabled && styles.reminderLabelOff]}>
+                          {meta.label}
+                        </Text>
+                      </TouchableOpacity>
+                      <View style={styles.timeStepper}>
+                        <TouchableOpacity
+                          style={styles.timeBtn}
+                          disabled={!pref.enabled}
+                          onPress={() => updateMealReminder(meta.key, shiftMealTime(pref.hour, pref.minute, -15))}
+                          accessibilityLabel={`${meta.label} 15분 빠르게`}>
+                          <Ionicons name="remove" size={16} color={pref.enabled ? '#1E293B' : '#CBD5E1'} />
+                        </TouchableOpacity>
+                        <Text style={[styles.timeText, !pref.enabled && styles.reminderLabelOff]}>
+                          {formatReminderTime(pref.hour, pref.minute)}
+                        </Text>
+                        <TouchableOpacity
+                          style={styles.timeBtn}
+                          disabled={!pref.enabled}
+                          onPress={() => updateMealReminder(meta.key, shiftMealTime(pref.hour, pref.minute, 15))}
+                          accessibilityLabel={`${meta.label} 15분 늦게`}>
+                          <Ionicons name="add" size={16} color={pref.enabled ? '#1E293B' : '#CBD5E1'} />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
           </View>
         )}
 
@@ -493,6 +562,54 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
     fontWeight: '600',
+  },
+  reminderList: {
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+    gap: 10,
+  },
+  reminderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  reminderToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  reminderLabel: {
+    fontSize: 15,
+    color: '#1E293B',
+    fontWeight: '800',
+  },
+  reminderLabelOff: {
+    color: '#64748B',
+  },
+  timeStepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  timeBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 12,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timeText: {
+    minWidth: 74,
+    textAlign: 'center',
+    fontSize: 13,
+    color: '#1E293B',
+    fontWeight: '800',
   },
   rowBtn: {
     paddingVertical: 12,

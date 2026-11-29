@@ -1,21 +1,38 @@
 import '@/lib/webAlert';
-import React, { useEffect, useState } from 'react';
-import { Slot, Stack, usePathname } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import { router, Slot, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Notifications from 'expo-notifications';
 import { View, ActivityIndicator, StyleSheet, AppState } from 'react-native';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
-import { FoodyMonProvider } from '@/context/FoodyMonContext';
+import { FoodyMonProvider, useFoodyMon } from '@/context/FoodyMonContext';
 import { MusicProvider } from '@/context/MusicContext';
 import { ToastProvider } from '@/components/Toast';
 import { NightOverlay } from '@/components/foodymon/NightOverlay';
 import { setAnalyticsUser, track } from '@/lib/analytics';
-import { refreshReminders } from '@/lib/reminders';
+import { parseVoiceNotificationResponse, refreshReminders } from '@/lib/reminders';
 import { LoginScreen } from '@/components/auth/LoginScreen';
 import { RegisterScreen } from '@/components/auth/RegisterScreen';
 import { NewPasswordScreen } from '@/components/auth/NewPasswordScreen';
 import { ConsentScreen } from '@/components/auth/ConsentScreen';
 
 SplashScreen.preventAutoHideAsync();
+
+function VoiceNotificationRouter() {
+  const { state, loading } = useFoodyMon();
+  const lastResponse = Notifications.useLastNotificationResponse();
+  const handledIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (loading || !state.onboarded) return;
+    const parsed = parseVoiceNotificationResponse(lastResponse);
+    if (!parsed || handledIdRef.current === parsed.id) return;
+    handledIdRef.current = parsed.id;
+    router.push({ pathname: '/voice-meal', params: { slot: String(parsed.slot) } });
+  }, [lastResponse, loading, state.onboarded]);
+
+  return null;
+}
 
 function AppContent() {
   const { session, loading, recovering } = useAuth();
@@ -142,6 +159,7 @@ function AppContent() {
             />
             {/* 마음 쉼터: a self-contained task with its own stack (src/app/shelter/_layout.tsx). */}
             <Stack.Screen name="shelter" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="voice-meal" options={{ presentation: 'modal' }} />
             <Stack.Screen
               name="share"
               options={{
@@ -153,6 +171,7 @@ function AppContent() {
               }}
             />
           </Stack>
+          <VoiceNotificationRouter />
           <NightOverlay />
         </View>
       </MusicProvider>

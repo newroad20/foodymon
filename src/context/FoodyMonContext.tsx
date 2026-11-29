@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, ReactNode } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { UserState, LogItem } from '@/types/foodymon';
+import { UserState, LogItem, MealDraft } from '@/types/foodymon';
 import {
   BACKFILL_COST,
   GIFT_BOX_COST,
@@ -133,6 +133,10 @@ interface FoodyMonContextType {
   /** Result of the most recent automatic day change, until dismissed. */
   pendingRollover: RolloverResult | null;
   dismissRollover: () => void;
+  /** Pre-filled meal draft when moving from voice confirmation to full edit in MealModal. */
+  pendingMealDraft: MealDraft | null;
+  openMealWithDraft: (draft: MealDraft) => void;
+  clearMealDraft: () => void;
 }
 
 /** Diary line for a mind record. */
@@ -162,6 +166,7 @@ export function FoodyMonProvider({ userId, children }: { userId: string; childre
   const [currentDialogue, setCurrentDialogue] = useState<string>('오늘 하루도 건강하게 지내자!');
   const [pendingRollover, setPendingRollover] = useState<RolloverResult | null>(null);
   const [petReaction, setPetReaction] = useState<PetReaction | null>(null);
+  const [pendingMealDraft, setPendingMealDraft] = useState<MealDraft | null>(null);
   // Latest state for async actions and AppState/interval callbacks, which would otherwise see a stale closure.
   const stateRef = useRef<UserState>(defaultState);
   const syncingRef = useRef<Promise<void> | null>(null);
@@ -375,11 +380,13 @@ export function FoodyMonProvider({ userId, children }: { userId: string; childre
     await syncFromServer();
   };
 
-  // Reminders stop with the journey.
+  // Reminders stop with the journey and skip meal slots already logged today.
+  const loggedMealSlotsKey = state.records.meals.map((m) => m.slot).join(',');
   useEffect(() => {
     setReminderEnd(state.journeyStart ? journeyEnd(state.journeyStart) : null);
-    refreshReminders().catch(() => {});
-  }, [state.journeyStart]);
+    const slots = loggedMealSlotsKey ? loggedMealSlotsKey.split(',').map(Number) : [];
+    refreshReminders(slots).catch(() => {});
+  }, [state.journeyStart, loggedMealSlotsKey]);
 
   const startNewJourney = async () => {
     const today = toDateKey(new Date());
@@ -609,6 +616,8 @@ export function FoodyMonProvider({ userId, children }: { userId: string; childre
   };
 
   const dismissRollover = useCallback(() => setPendingRollover(null), []);
+  const openMealWithDraft = useCallback((draft: MealDraft) => setPendingMealDraft(draft), []);
+  const clearMealDraft = useCallback(() => setPendingMealDraft(null), []);
 
   return (
     <FoodyMonContext.Provider
@@ -636,6 +645,9 @@ export function FoodyMonProvider({ userId, children }: { userId: string; childre
         advanceToNextDay,
         pendingRollover,
         dismissRollover,
+        pendingMealDraft,
+        openMealWithDraft,
+        clearMealDraft,
       }}>
       {children}
     </FoodyMonContext.Provider>

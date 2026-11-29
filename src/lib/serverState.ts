@@ -17,6 +17,7 @@ export interface ProfileRow {
   target_meals: number;
   usual_meal_size: number | string;
   birth_year?: number | null;
+  guardian_consent_at?: string | null;
   journey_start?: string | null;
   jelly_balance: number;
   streak: number;
@@ -142,6 +143,7 @@ export function buildUserState(rows: {
     targetMeals: profile.target_meals,
     usualMealSize: Number(profile.usual_meal_size),
     birthYear: profile.birth_year ?? null,
+    guardianConsented: Boolean(profile.guardian_consent_at),
     journeyStart: profile.journey_start ?? null,
 
     streak: profile.streak,
